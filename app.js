@@ -2,7 +2,6 @@
    Aplicação 100% front-end: os dados ficam no localStorage do navegador. */
 'use strict';
 
-const STORAGE_KEY = 'prospera-crm-motoristas-v1';
 const DIAS_PARADO = 3;
 
 const ETAPAS = [
@@ -34,7 +33,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hoje = () => new Date().toISOString();
-const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => ((Math.random() * 16) | (c === 'x' ? 0 : 8) & (c === 'x' ? 15 : 11)).toString(16)));
 const etapa = (id) => ETAPAS.find((e) => e.id === id) || ETAPAS[0];
 const soDigitos = (s) => String(s || '').replace(/\D/g, '');
 const fmtData = (iso) => (iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('pt-BR') : '—');
@@ -64,19 +64,44 @@ function cpfValido(cpf) {
 const placaValida = (p) => !p || /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/.test(p.toUpperCase());
 
 /* ---------- dados ---------- */
-let motoristas = carregar();
+let store = null;
+let motoristas = [];
 let ordem = { campo: 'atualizadoEm', dir: -1 };
 
-function carregar() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
+/** Grava no armazenamento (local ou banco compartilhado) os registros alterados. */
+async function salvar(alterados) {
+  render();
+  try { await store.salvar([].concat(alterados), motoristas); }
+  catch (e) { await falhaAoGravar(e); }
 }
-function salvar() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(motoristas));
+async function remover(id) {
+  motoristas = motoristas.filter((x) => x.id !== id);
+  render();
+  try { await store.remover(id, motoristas); }
+  catch (e) { await falhaAoGravar(e); }
+}
+async function falhaAoGravar(e) {
+  const msg = e?.code === '23505' ? 'Já existe um motorista com este CPF (talvez cadastrado agora por outra pessoa da equipe).'
+    : (e?.message || String(e));
+  alert('Não foi possível salvar: ' + msg + '\nOs dados serão recarregados.');
+  try { motoristas = await store.iniciar(); } catch {}
+  render();
+}
+/** Aplica uma mudança feita por outra pessoa da equipe (tempo real). */
+function aplicarMudancaRemota({ tipo, id, registro }) {
+  if (tipo === 'remover') {
+    motoristas = motoristas.filter((x) => x.id !== id);
+    if (drawerId === id) fecharDetalhe();
+  } else {
+    const atual = motoristas.find((x) => x.id === registro.id);
+    if (atual) { Object.keys(atual).forEach((k) => delete atual[k]); Object.assign(atual, registro); } // mantém referências
+    else motoristas.push(registro);
+  }
   render();
 }
 function registrar(m, texto, tipo = 'sistema') {
   m.historico = m.historico || [];
-  m.historico.unshift({ em: hoje(), texto, tipo });
+  m.historico.unshift({ em: hoje(), texto, tipo, por: store?.usuario || undefined });
   m.atualizadoEm = hoje();
 }
 function mudarStatus(m, novo) {
@@ -222,7 +247,7 @@ function renderKanban() {
     col.addEventListener('drop', (ev) => {
       ev.preventDefault(); col.classList.remove('over');
       const m = motoristas.find((x) => x.id === ev.dataTransfer.getData('text/plain'));
-      if (m) { aplicarStatus(m, col.dataset.status); salvar(); }
+      if (m && m.status !== col.dataset.status) { aplicarStatus(m, col.dataset.status); salvar(m); }
     });
   });
 }
@@ -264,7 +289,7 @@ let drawerId = null;
 function abrirDetalhe(id) {
   const m = motoristas.find((x) => x.id === id);
   if (!m) return fecharDetalhe();
-  drawerId = id;
+  const notaDigitada = drawerId === id ? ($('#d-nota')?.value || '') : '';
   const wa = soDigitos(m.telefone);
   const nDocs = docsCompletos(m);
   $('#drawer-body').innerHTML = `
@@ -296,28 +321,29 @@ function abrirDetalhe(id) {
     <div class="docs">${DOCUMENTOS.map((d) => `<label><input type="checkbox" data-doc="${d.id}" ${m.documentos?.[d.id] ? 'checked' : ''}/> ${d.nome}</label>`).join('')}</div>
     <div class="section-t">Histórico e anotações</div>
     <div class="note-box"><textarea id="d-nota" rows="2" placeholder="Registrar ligação, mensagem, pendência…"></textarea><button class="btn primary sm" data-a="nota">Adicionar</button></div>
-    <ul class="hist">${(m.historico || []).map((h) => `<li>${h.tipo === 'nota' ? '📝 ' : ''}${esc(h.texto)}<small>${fmtDataHora(h.em)}</small></li>`).join('')}</ul>`;
+    <ul class="hist">${(m.historico || []).map((h) => `<li>${h.tipo === 'nota' ? '📝 ' : ''}${esc(h.texto)}<small>${fmtDataHora(h.em)}${h.por ? ' · ' + esc(h.por) : ''}</small></li>`).join('')}</ul>`;
 
+  drawerId = id;
+  $('#d-nota').value = notaDigitada;
   $('#drawer').classList.add('open');
   $('#drawer').setAttribute('aria-hidden', 'false');
-  $('#d-status').addEventListener('change', (ev) => { aplicarStatus(m, ev.target.value); salvar(); });
+  $('#d-status').addEventListener('change', (ev) => { aplicarStatus(m, ev.target.value); salvar(m); });
   $$('[data-doc]').forEach((cb) => cb.addEventListener('change', () => {
     m.documentos = m.documentos || {};
     m.documentos[cb.dataset.doc] = cb.checked;
     registrar(m, `${DOCUMENTOS.find((d) => d.id === cb.dataset.doc).nome}: ${cb.checked ? 'recebido' : 'desmarcado'}`);
-    salvar();
+    salvar(m);
   }));
   $('[data-a="fechar"]').addEventListener('click', fecharDetalhe);
   $('[data-a="editar"]').addEventListener('click', () => abrirForm(m));
   $('[data-a="excluir"]').addEventListener('click', () => {
     if (!confirm(`Excluir o cadastro de ${m.nome}? Esta ação não pode ser desfeita.`)) return;
-    motoristas = motoristas.filter((x) => x.id !== m.id);
-    fecharDetalhe(); salvar();
+    fecharDetalhe(); remover(m.id);
   });
   $('[data-a="nota"]').addEventListener('click', () => {
     const t = $('#d-nota').value.trim();
     if (!t) return;
-    registrar(m, t, 'nota'); salvar();
+    $('#d-nota').value = ''; registrar(m, t, 'nota'); salvar(m);
   });
 }
 function fecharDetalhe() {
@@ -373,20 +399,21 @@ $('#form-motorista').addEventListener('submit', (ev) => {
   const d = lerForm();
   const erro = validar(d);
   if (erro) { $('#form-erro').textContent = erro; return; }
+  let m;
   if (editandoId) {
-    const m = motoristas.find((x) => x.id === editandoId);
+    m = motoristas.find((x) => x.id === editandoId);
     const novoStatus = d.status; delete d.status;
     Object.assign(m, d);
     aplicarStatus(m, novoStatus);
     registrar(m, 'Dados do cadastro atualizados');
   } else {
-    const m = { id: uid(), ...d, documentos: {}, historico: [], criadoEm: hoje(), statusDesde: hoje() };
+    m = { id: uid(), ...d, documentos: {}, historico: [], criadoEm: hoje(), statusDesde: hoje() };
     if (m.status === 'ativo') m.ativadoEm = hoje();
     registrar(m, `Cadastro criado em "${etapa(m.status).nome}"`);
     motoristas.push(m);
   }
   $('#dlg-form').close();
-  salvar();
+  salvar(m);
 });
 $('#btn-cancelar').addEventListener('click', () => $('#dlg-form').close());
 $('#form-motorista').cpf.addEventListener('input', (e) => (e.target.value = fmtCPF(e.target.value)));
@@ -440,6 +467,7 @@ $('#input-import').addEventListener('change', async (ev) => {
   if (!file) return;
   const regs = lerCSV(await file.text());
   let novos = 0, atualizados = 0, ignorados = 0;
+  const alterados = [];
   for (const r of regs) {
     const cpf = soDigitos(r.cpf);
     if (!r.nome || !cpfValido(cpf)) { ignorados++; continue; }
@@ -450,13 +478,13 @@ $('#input-import').addEventListener('change', async (ev) => {
     if (existente) {
       delete dados.status; delete dados.criadoEm;
       Object.assign(existente, Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== '' && v != null)));
-      aplicarStatus(existente, st); registrar(existente, 'Atualizado via importação CSV'); atualizados++;
+      aplicarStatus(existente, st); registrar(existente, 'Atualizado via importação CSV'); alterados.push(existente); atualizados++;
     } else {
       const m = { id: uid(), veiculoTipo: 'proprio', ...dados, documentos: {}, historico: [], criadoEm: r.criadoEm || hoje(), statusDesde: hoje() };
-      registrar(m, 'Importado via CSV'); motoristas.push(m); novos++;
+      registrar(m, 'Importado via CSV'); motoristas.push(m); alterados.push(m); novos++;
     }
   }
-  salvar();
+  await salvar(alterados);
   alert(`Importação concluída: ${novos} novos, ${atualizados} atualizados, ${ignorados} ignorados (sem nome ou CPF inválido).`);
 });
 $('#input-restore').addEventListener('change', async (ev) => {
@@ -465,10 +493,28 @@ $('#input-restore').addEventListener('change', async (ev) => {
   try {
     const dados = JSON.parse(await file.text());
     if (!Array.isArray(dados)) throw new Error();
-    if (!confirm(`Restaurar backup com ${dados.length} cadastros? Os dados atuais serão substituídos.`)) return;
-    motoristas = dados; salvar();
+    if (store.modo === 'local') {
+      if (!confirm(`Restaurar backup com ${dados.length} cadastros? Os dados atuais serão substituídos.`)) return;
+      motoristas = dados; await salvar([]);
+    } else {
+      if (!confirm(`Enviar ${dados.length} cadastros do backup para o banco compartilhado? Cadastros com o mesmo CPF serão substituídos pela versão do backup.`)) return;
+      await salvar(mesclar(dados, true));
+    }
   } catch { alert('Arquivo de backup inválido.'); }
 });
+
+/** Junta registros externos à lista atual, casando pelo CPF. Retorna os registros gravados. */
+function mesclar(regs, substituir) {
+  const gravados = [];
+  for (const r of regs) {
+    if (!r?.cpf || !r.nome) continue;
+    const existente = motoristas.find((m) => m.cpf === r.cpf);
+    if (existente && !substituir) continue;
+    if (existente) { const id = existente.id; Object.keys(existente).forEach((k) => delete existente[k]); Object.assign(existente, r, { id }); gravados.push(existente); }
+    else { const novo = { ...r, id: /^[0-9a-f-]{36}$/i.test(r.id || '') ? r.id : uid() }; motoristas.push(novo); gravados.push(novo); }
+  }
+  return gravados;
+}
 
 /* ---------- navegação ---------- */
 $$('.nav-btn').forEach((b) => b.addEventListener('click', () => {
@@ -481,4 +527,72 @@ $('#busca').addEventListener('input', render);
 $('#drawer').addEventListener('click', (ev) => { if (ev.target.id === 'drawer') fecharDetalhe(); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && drawerId && !$('#dlg-form').open) fecharDetalhe(); });
 
-render();
+/* ---------- inicialização ---------- */
+function carregarScript(src) {
+  return new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => erro(new Error('Sem acesso a ' + src));
+    document.head.appendChild(s);
+  });
+}
+function pedirLogin() {
+  const tela = $('#tela-login');
+  tela.hidden = false;
+  $('#form-login').email.focus();
+  return new Promise((ok) => {
+    $('#form-login').onsubmit = (ev) => {
+      ev.preventDefault();
+      $('#login-erro').textContent = 'Entrando…';
+      ok({ email: ev.target.email.value.trim(), senha: ev.target.senha.value });
+    };
+  });
+}
+pedirLogin.erro = (msg) => { $('#login-erro').textContent = msg; };
+
+function mostrarUsuario() {
+  $('#usuario-info').innerHTML = store.modo === 'local'
+    ? '<small>⚠️ Modo local: os dados ficam só neste navegador.</small>'
+    : `<small>Banco compartilhado · ${esc(store.usuario)}</small><button class="btn ghost sm" id="btn-sair">Sair</button>`;
+  $('#btn-sair')?.addEventListener('click', async () => { await store.sair(); location.reload(); });
+}
+function oferecerMigracao() {
+  const locais = window.lerDadosLocais();
+  if (store.modo === 'local' || !locais.length) return;
+  const aviso = $('#aviso');
+  aviso.innerHTML = `Este navegador tem <b>${locais.length}</b> cadastro(s) do modo local que ainda não estão no banco compartilhado.
+    <button class="btn primary sm" id="btn-migrar">Enviar para o banco</button>
+    <button class="btn sm" id="btn-descartar">Descartar</button>`;
+  aviso.hidden = false;
+  $('#btn-migrar').onclick = async () => {
+    const enviados = mesclar(locais, false);
+    for (const m of enviados) registrar(m, 'Enviado do modo local para o banco compartilhado');
+    await salvar(enviados);
+    window.limparDadosLocais(); aviso.hidden = true;
+    alert(`${enviados.length} cadastro(s) enviados. ${locais.length - enviados.length} já existiam no banco (mesmo CPF) e foram mantidos como estavam.`);
+  };
+  $('#btn-descartar').onclick = () => {
+    if (!confirm('Apagar os cadastros locais deste navegador? (Faça um Backup JSON antes, se tiver dúvida.)')) return;
+    window.limparDadosLocais(); aviso.hidden = true;
+  };
+}
+
+async function iniciar() {
+  try {
+    const cfg = window.PROSPERA_CONFIG || {};
+    if (cfg.supabaseUrl && cfg.supabaseAnonKey && !window.supabase)
+      await carregarScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+    store = window.criarStore();
+    if (store.modo === 'supabase') await store.autenticar(pedirLogin);
+    $('#tela-login').hidden = true;
+    motoristas = await store.iniciar();
+    store.aoMudar(aplicarMudancaRemota);
+    mostrarUsuario();
+    oferecerMigracao();
+    render();
+  } catch (e) {
+    const msg = /eh_da_equipe|permission|row-level/i.test(e?.message || '') ? 'Seu usuário não está liberado na lista da equipe.' : (e?.message || String(e));
+    document.body.innerHTML = `<div class="login"><div class="card"><h2>Não foi possível abrir o CRM</h2><p>${esc(msg)}</p>
+      <button class="btn primary" onclick="location.reload()">Tentar de novo</button></div></div>`;
+  }
+}
+iniciar();

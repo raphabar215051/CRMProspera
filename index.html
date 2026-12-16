@@ -15,6 +15,7 @@
       <button class="nav-btn" data-view="lista">Motoristas</button>
     </nav>
     <div class="sidebar-foot">
+      <div id="usuario-info" class="usuario-info"></div>
       <button class="btn ghost" id="btn-export">Exportar CSV</button>
       <label class="btn ghost file-btn">Importar CSV<input type="file" id="input-import" accept=".csv" hidden /></label>
       <button class="btn ghost" id="btn-backup">Backup JSON</button>
@@ -27,6 +28,7 @@
       <input type="search" id="busca" placeholder="Buscar por nome, CPF, telefone, placa, cidade…" />
       <button class="btn primary" id="btn-novo">+ Novo motorista</button>
     </header>
+    <div id="aviso" class="aviso" hidden></div>
 
     <section id="view-painel" class="view active"></section>
     <section id="view-funil" class="view"><div class="kanban" id="kanban"></div></section>
@@ -86,6 +88,18 @@
   <!-- Detalhe -->
   <div class="drawer" id="drawer" aria-hidden="true"><div class="drawer-body" id="drawer-body"></div></div>
 
+  <div id="tela-login" class="login" hidden>
+    <form id="form-login" class="card">
+      <div class="brand">Próspera<span>CRM Motoristas</span></div>
+      <label>E-mail<input type="email" name="email" required autocomplete="username" /></label>
+      <label>Senha<input type="password" name="senha" required autocomplete="current-password" /></label>
+      <p class="erro" id="login-erro"></p>
+      <button class="btn primary" type="submit">Entrar</button>
+    </form>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="store.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
