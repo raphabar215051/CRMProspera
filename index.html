@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CRM Próspera · Motoristas</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Próspera<span>CRM Motoristas</span></div>
+    <nav>
+      <button class="nav-btn active" data-view="painel">Painel</button>
+      <button class="nav-btn" data-view="funil">Funil</button>
+      <button class="nav-btn" data-view="lista">Motoristas</button>
+    </nav>
+    <div class="sidebar-foot">
+      <button class="btn ghost" id="btn-export">Exportar CSV</button>
+      <label class="btn ghost file-btn">Importar CSV<input type="file" id="input-import" accept=".csv" hidden /></label>
+      <button class="btn ghost" id="btn-backup">Backup JSON</button>
+      <label class="btn ghost file-btn">Restaurar JSON<input type="file" id="input-restore" accept=".json" hidden /></label>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <input type="search" id="busca" placeholder="Buscar por nome, CPF, telefone, placa, cidade…" />
+      <button class="btn primary" id="btn-novo">+ Novo motorista</button>
+    </header>
+
+    <section id="view-painel" class="view active"></section>
+    <section id="view-funil" class="view"><div class="kanban" id="kanban"></div></section>
+    <section id="view-lista" class="view">
+      <div class="filtros">
+        <select id="f-status"><option value="">Todos os status</option></select>
+        <select id="f-cidade"><option value="">Todas as cidades</option></select>
+        <select id="f-origem"><option value="">Todas as origens</option></select>
+        <select id="f-resp"><option value="">Todos os responsáveis</option></select>
+        <label class="chk"><input type="checkbox" id="f-parados" /> Parados há +3 dias</label>
+      </div>
+      <div class="table-wrap"><table id="tabela"></table></div>
+    </section>
+  </main>
+
+  <!-- Formulário -->
+  <dialog id="dlg-form">
+    <form id="form-motorista" method="dialog">
+      <h2 id="form-titulo">Novo motorista</h2>
+      <fieldset><legend>Dados pessoais</legend>
+        <label class="span2">Nome completo*<input name="nome" required /></label>
+        <label>CPF*<input name="cpf" required placeholder="000.000.000-00" /></label>
+        <label>Data de nascimento<input name="nascimento" type="date" /></label>
+        <label>Telefone / WhatsApp*<input name="telefone" required placeholder="(00) 00000-0000" /></label>
+        <label>E-mail<input name="email" type="email" /></label>
+        <label>Cidade*<input name="cidade" required list="lista-cidades" /></label>
+        <label>UF<input name="uf" maxlength="2" /></label>
+      </fieldset>
+      <fieldset><legend>CNH</legend>
+        <label>Número da CNH<input name="cnhNumero" /></label>
+        <label>Categoria<select name="cnhCategoria"><option></option><option>A</option><option>B</option><option>AB</option><option>C</option><option>D</option><option>E</option></select></label>
+        <label>Validade<input name="cnhValidade" type="date" /></label>
+        <label class="chk"><input type="checkbox" name="cnhEar" /> Possui EAR (exerce atividade remunerada)</label>
+      </fieldset>
+      <fieldset><legend>Veículo</legend>
+        <label>Possui veículo?<select name="veiculoTipo"><option value="proprio">Próprio</option><option value="alugado">Alugado</option><option value="nao">Não possui</option></select></label>
+        <label>Modelo<input name="veiculoModelo" /></label>
+        <label>Ano<input name="veiculoAno" type="number" min="1990" max="2030" /></label>
+        <label>Placa<input name="placa" placeholder="ABC1D23" /></label>
+      </fieldset>
+      <fieldset><legend>Funil</legend>
+        <label>Status<select name="status" id="sel-status"></select></label>
+        <label>Origem<select name="origem" id="sel-origem"></select></label>
+        <label>Responsável<input name="responsavel" list="lista-resp" /></label>
+        <label class="span2">Observações<textarea name="observacoes" rows="2"></textarea></label>
+      </fieldset>
+      <p class="erro" id="form-erro"></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="btn-cancelar">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="lista-cidades"></datalist>
+  <datalist id="lista-resp"></datalist>
+
+  <!-- Detalhe -->
+  <div class="drawer" id="drawer" aria-hidden="true"><div class="drawer-body" id="drawer-body"></div></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
