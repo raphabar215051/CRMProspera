@@ -96,3 +96,8 @@ fieldset input,fieldset select,fieldset textarea{padding:8px 10px;border:1px sol
 .aviso{background:#fef3c7;border:1px solid #fcd34d;border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .aviso[hidden]{display:none}
 .usuario-info{font-size:12px;opacity:.85;margin-bottom:8px;display:flex;flex-direction:column;gap:6px;word-break:break-all}
+.tag.dono{background:#e0e7ff;color:#3730a3}
+.tipo-t{font-size:13px;font-weight:500;color:var(--muted)}
+.arquivos{list-style:none;padding:0;margin:0}
+.arquivos li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.arquivos small{color:var(--muted)}

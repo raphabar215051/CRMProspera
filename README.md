@@ -40,6 +40,43 @@ Para remover o acesso de alguém: `delete from public.equipe where email = '...'
 - **CPF duplicado:** é bloqueado pelo próprio banco, mesmo se duas pessoas cadastrarem o mesmo CPF ao mesmo tempo.
 - **Backup:** **Backup JSON** baixa tudo; **Restaurar JSON** no modo compartilhado junta o backup ao banco (substitui pelo CPF).
 
+## Formulários do site (motorista e dono de carro)
+
+Ficam na pasta `formularios/`:
+
+- `motorista.html`: cadastro de motorista (dados, CNH, veículo + CNH, comprovante de residência e CRLV)
+- `proprietario.html`: cadastro de dono de carro (dados, carro + documento com foto, comprovante e CRLV)
+
+Cada envio:
+1. sobe os arquivos para a pasta **privada** `documentos` do Supabase Storage;
+2. cria a ficha no CRM com origem "Site Próspera", status "Novo cadastro", documentos marcados e o registro do aceite da política de privacidade (data e versão).
+
+Se o CPF já tiver ficha do mesmo tipo, o envio **complementa** a ficha: junta os arquivos novos, preenche só os campos que estavam vazios e anota no histórico quaisquer dados diferentes.
+
+**Segurança:**
+- **O que o público consegue fazer:** só enviar arquivos novos e chamar a função de cadastro. Não consegue ler, listar, substituir nem apagar nada.
+- **O que a função de cadastro confere:** CPF, aceite da política e se os documentos obrigatórios estão mesmo na pasta.
+- **Quem abre os arquivos:** só a equipe, no CRM, por um link que vale 5 minutos.
+- **Arquivos aceitos:** JPG, PNG, WEBP, HEIC ou PDF, com até 10 MB cada.
+- **Excluir uma ficha** no CRM apaga também os arquivos dela.
+- **Proteção contra robôs:** há um campo invisível que só robôs preenchem. Se aparecer spam, dá para adicionar um captcha (ex.: Cloudflare Turnstile).
+
+**Para ligar:**
+1. Rode o `supabase/schema.sql` (atualizado) no SQL Editor. Ele pode ser rodado de novo sem perder dados.
+2. Preencha `formularios/config.js`:
+   - URL do Supabase;
+   - chave *anon public*;
+   - **endereço da Política de Privacidade** do site;
+   - opcionalmente, o WhatsApp da Próspera.
+3. Enquanto faltar algo no `config.js`, o formulário aparece como "em configuração" e não envia nada.
+
+**Para colocar no site:** publique a pasta `formularios/` junto com o site e coloque um link para as páginas,
+ou incorpore com um iframe:
+```html
+<iframe src="/formularios/motorista.html" style="width:100%;height:2200px;border:0" title="Cadastro de motorista"></iframe>
+```
+Ao concluir o envio, a página avisa o site em volta com `postMessage({ prospera: 'cadastro-enviado', tipo })`. Dá para usar isso, por exemplo, para contar conversões.
+
 ## Funcionalidades
 
 - **Painel**: total de cadastros, em andamento, ativos, novos em 7/30 dias, taxa de conversão,

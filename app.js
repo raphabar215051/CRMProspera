@@ -16,16 +16,29 @@ const ETAPAS = [
 ];
 const ETAPAS_FINAIS = ['ativo', 'reprovado', 'desistiu'];
 const ORIGENS = ['Indicação', 'Instagram', 'Facebook', 'WhatsApp', 'Google', 'Site Próspera', 'Panfleto / evento', 'Outro'];
-const DOCUMENTOS = [
-  { id: 'cnh',          nome: 'CNH (com EAR)' },
-  { id: 'residencia',   nome: 'Comprovante de residência' },
-  { id: 'crlv',         nome: 'CRLV do veículo' },
-  { id: 'antecedentes', nome: 'Certidão de antecedentes criminais' },
-  { id: 'foto',         nome: 'Foto de perfil' },
-  { id: 'banco',        nome: 'Dados bancários / PIX' },
-];
-const CAMPOS_CSV = ['id', 'nome', 'cpf', 'nascimento', 'telefone', 'email', 'cidade', 'uf', 'cnhNumero', 'cnhCategoria',
-  'cnhValidade', 'cnhEar', 'veiculoTipo', 'veiculoModelo', 'veiculoAno', 'placa', 'status', 'origem', 'responsavel',
+const TIPOS = { motorista: 'Motorista', proprietario: 'Dono de carro' };
+const DOCUMENTOS_POR_TIPO = {
+  motorista: [
+    { id: 'cnh',          nome: 'CNH (com EAR)' },
+    { id: 'residencia',   nome: 'Comprovante de residência' },
+    { id: 'crlv',         nome: 'CRLV do veículo' },
+    { id: 'antecedentes', nome: 'Certidão de antecedentes criminais' },
+    { id: 'foto',         nome: 'Foto de perfil' },
+    { id: 'banco',        nome: 'Dados bancários / PIX' },
+  ],
+  proprietario: [
+    { id: 'cnh',          nome: 'Documento com foto (CNH ou RG)' },
+    { id: 'residencia',   nome: 'Comprovante de residência' },
+    { id: 'crlv',         nome: 'CRLV do veículo' },
+    { id: 'vistoria',     nome: 'Vistoria do veículo' },
+    { id: 'contrato',     nome: 'Contrato assinado' },
+    { id: 'banco',        nome: 'Dados bancários / PIX' },
+  ],
+};
+const tipoDe = (m) => (m.tipo === 'proprietario' ? 'proprietario' : 'motorista');
+const docsDe = (m) => DOCUMENTOS_POR_TIPO[tipoDe(m)];
+const CAMPOS_CSV = ['id', 'tipo', 'nome', 'cpf', 'nascimento', 'telefone', 'email', 'cidade', 'uf', 'cnhNumero', 'cnhCategoria',
+  'cnhValidade', 'cnhEar', 'veiculoTipo', 'veiculoModelo', 'veiculoAno', 'placa', 'renavam', 'status', 'origem', 'responsavel',
   'observacoes', 'criadoEm', 'atualizadoEm', 'statusDesde'];
 
 /* ---------- utilitários ---------- */
@@ -74,10 +87,10 @@ async function salvar(alterados) {
   try { await store.salvar([].concat(alterados), motoristas); }
   catch (e) { await falhaAoGravar(e); }
 }
-async function remover(id) {
+async function remover(id, arquivos = []) {
   motoristas = motoristas.filter((x) => x.id !== id);
   render();
-  try { await store.remover(id, motoristas); }
+  try { await store.remover(id, motoristas, arquivos); }
   catch (e) { await falhaAoGravar(e); }
 }
 async function falhaAoGravar(e) {
@@ -111,8 +124,9 @@ function mudarStatus(m, novo) {
   m.statusDesde = hoje();
 }
 function docsCompletos(m) {
-  return DOCUMENTOS.filter((d) => m.documentos?.[d.id]).length;
+  return docsDe(m).filter((d) => m.documentos?.[d.id]).length;
 }
+const nomeDoc = (m, id) => docsDe(m).find((d) => d.id === id)?.nome || id;
 function alertas(m) {
   const a = [];
   if (m.cnhValidade) {
@@ -122,7 +136,7 @@ function alertas(m) {
   }
   if (!ETAPAS_FINAIS.includes(m.status) && diasDesde(m.statusDesde || m.criadoEm) >= DIAS_PARADO)
     a.push({ nivel: 'warn', txt: `Parado há ${diasDesde(m.statusDesde || m.criadoEm)}d` });
-  if (m.status === 'documentos' && docsCompletos(m) === DOCUMENTOS.length)
+  if (m.status === 'documentos' && docsCompletos(m) === docsDe(m).length)
     a.push({ nivel: 'ok', txt: 'Docs completos' });
   return a;
 }
@@ -131,7 +145,7 @@ const tagsHtml = (m) => alertas(m).map((a) => `<span class="tag ${a.nivel}">${es
 function filtrados() {
   const q = $('#busca').value.trim().toLowerCase();
   const qd = soDigitos(q);
-  const fs = $('#f-status').value, fc = $('#f-cidade').value, fo = $('#f-origem').value, fr = $('#f-resp').value;
+  const ft = $('#f-tipo').value, fs = $('#f-status').value, fc = $('#f-cidade').value, fo = $('#f-origem').value, fr = $('#f-resp').value;
   const parados = $('#f-parados').checked;
   return motoristas.filter((m) => {
     if (q) {
@@ -139,6 +153,7 @@ function filtrados() {
       const digitos = soDigitos(m.cpf) + ' ' + soDigitos(m.telefone);
       if (!texto.includes(q) && !(qd && digitos.includes(qd))) return false;
     }
+    if (ft && tipoDe(m) !== ft) return false;
     if (fs && m.status !== fs) return false;
     if (fc && m.cidade !== fc) return false;
     if (fo && m.origem !== fo) return false;
@@ -230,9 +245,9 @@ function renderKanban() {
     return `<div class="col" data-status="${e.id}">
       <h4><span style="color:${e.cor}">● ${e.nome}</span><span>${itens.length}</span></h4>
       ${itens.map((m) => `<div class="cardm" draggable="true" data-id="${m.id}">
-        <strong>${esc(m.nome)}</strong>
+        <strong>${esc(m.nome)}</strong>${tipoDe(m) === 'proprietario' ? '<span class="tag dono">Dono de carro</span>' : ''}
         <small>${esc(m.cidade || '')}${m.uf ? '/' + esc(m.uf) : ''} · ${esc(fmtTel(m.telefone))}</small>
-        <small>Docs ${docsCompletos(m)}/${DOCUMENTOS.length}${m.responsavel ? ' · ' + esc(m.responsavel) : ''}</small>
+        <small>Docs ${docsCompletos(m)}/${docsDe(m).length}${m.responsavel ? ' · ' + esc(m.responsavel) : ''}</small>
         ${tagsHtml(m)}</div>`).join('')}
     </div>`;
   }).join('');
@@ -271,10 +286,10 @@ function renderTabela() {
   $('#tabela').innerHTML = `<thead><tr>${COLUNAS.map(([c, n]) =>
     `<th data-c="${c}">${n}${ordem.campo === c ? (ordem.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th>Alertas</th></tr></thead>
     <tbody>${lista.map((m) => `<tr data-id="${m.id}">
-      <td><strong>${esc(m.nome)}</strong></td><td>${esc(fmtCPF(m.cpf))}</td><td>${esc(fmtTel(m.telefone))}</td>
+      <td><strong>${esc(m.nome)}</strong>${tipoDe(m) === 'proprietario' ? ' <span class="tag dono">Dono de carro</span>' : ''}</td><td>${esc(fmtCPF(m.cpf))}</td><td>${esc(fmtTel(m.telefone))}</td>
       <td>${esc(m.cidade || '')}${m.uf ? '/' + esc(m.uf) : ''}</td>
       <td><span class="pill" style="background:${etapa(m.status).cor}">${esc(etapa(m.status).nome)}</span></td>
-      <td>${docsCompletos(m)}/${DOCUMENTOS.length}</td><td>${esc(m.origem || '')}</td><td>${esc(m.responsavel || '')}</td>
+      <td>${docsCompletos(m)}/${docsDe(m).length}</td><td>${esc(m.origem || '')}</td><td>${esc(m.responsavel || '')}</td>
       <td>${fmtData(m.criadoEm)}</td><td>${fmtData(m.atualizadoEm)}</td><td>${tagsHtml(m)}</td></tr>`).join('')
       || `<tr><td colspan="${COLUNAS.length + 1}" class="empty">Nenhum motorista encontrado.</td></tr>`}</tbody>`;
   $$('#tabela th[data-c]').forEach((th) => th.addEventListener('click', () => {
@@ -293,7 +308,7 @@ function abrirDetalhe(id) {
   const wa = soDigitos(m.telefone);
   const nDocs = docsCompletos(m);
   $('#drawer-body').innerHTML = `
-    <div class="row" style="justify-content:space-between"><h2>${esc(m.nome)}</h2><button class="btn ghost sm" data-a="fechar">✕</button></div>
+    <div class="row" style="justify-content:space-between"><h2>${esc(m.nome)} <small class="tipo-t">${TIPOS[tipoDe(m)]}</small></h2><button class="btn ghost sm" data-a="fechar">✕</button></div>
     <div class="row" style="margin-top:8px">
       <select id="d-status">${ETAPAS.map((e) => `<option value="${e.id}" ${e.id === m.status ? 'selected' : ''}>${e.nome}</option>`).join('')}</select>
       ${wa ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/55${wa}">WhatsApp</a>` : ''}
@@ -310,15 +325,20 @@ function abrirDetalhe(id) {
       <dt>CNH</dt><dd>${esc(m.cnhNumero || '—')} ${m.cnhCategoria ? '· cat. ' + esc(m.cnhCategoria) : ''} ${m.cnhEar ? '· EAR ✓' : '· sem EAR'}</dd>
       <dt>Validade CNH</dt><dd>${fmtData(m.cnhValidade)}</dd>
       <dt>Veículo</dt><dd>${m.veiculoTipo === 'nao' ? 'Não possui' : `${esc(m.veiculoModelo || '—')} ${esc(m.veiculoAno || '')} · ${esc((m.placa || '').toUpperCase() || 'sem placa')} (${m.veiculoTipo === 'alugado' ? 'alugado' : 'próprio'})`}</dd>
+      ${m.renavam ? `<dt>Renavam</dt><dd>${esc(m.renavam)}</dd>` : ''}
       <dt>Origem</dt><dd>${esc(m.origem || '—')}</dd>
+      ${m.aceitePrivacidade ? `<dt>Aceite privacidade</dt><dd>${fmtDataHora(m.aceitePrivacidade.em)}${m.aceitePrivacidade.versao ? ' · versão ' + esc(m.aceitePrivacidade.versao) : ''}</dd>` : ''}
       <dt>Responsável</dt><dd>${esc(m.responsavel || '—')}</dd>
       <dt>Cadastrado em</dt><dd>${fmtDataHora(m.criadoEm)}</dd>
       <dt>Na etapa desde</dt><dd>${fmtDataHora(m.statusDesde || m.criadoEm)} (${diasDesde(m.statusDesde || m.criadoEm)} dias)</dd>
       ${m.observacoes ? `<dt>Observações</dt><dd>${esc(m.observacoes)}</dd>` : ''}
     </dl>
-    <div class="section-t">Documentos (${nDocs}/${DOCUMENTOS.length})</div>
-    <div class="progress"><i style="width:${(nDocs / DOCUMENTOS.length) * 100}%"></i></div>
-    <div class="docs">${DOCUMENTOS.map((d) => `<label><input type="checkbox" data-doc="${d.id}" ${m.documentos?.[d.id] ? 'checked' : ''}/> ${d.nome}</label>`).join('')}</div>
+    <div class="section-t">Documentos (${nDocs}/${docsDe(m).length})</div>
+    <div class="progress"><i style="width:${(nDocs / docsDe(m).length) * 100}%"></i></div>
+    <div class="docs">${docsDe(m).map((d) => `<label><input type="checkbox" data-doc="${d.id}" ${m.documentos?.[d.id] ? 'checked' : ''}/> ${d.nome}</label>`).join('')}</div>
+    ${(m.arquivos || []).length ? `<div class="section-t">Arquivos enviados pelo site</div>
+    <ul class="arquivos">${m.arquivos.map((a, i) => `<li><span>${esc(nomeDoc(m, a.doc))} <small>· ${fmtDataHora(a.em)} · ${(a.tamanho / 1024 / 1024).toFixed(1)} MB</small></span>
+      <button class="btn sm" data-arquivo="${i}">Abrir</button></li>`).join('')}</ul>` : ''}
     <div class="section-t">Histórico e anotações</div>
     <div class="note-box"><textarea id="d-nota" rows="2" placeholder="Registrar ligação, mensagem, pendência…"></textarea><button class="btn primary sm" data-a="nota">Adicionar</button></div>
     <ul class="hist">${(m.historico || []).map((h) => `<li>${h.tipo === 'nota' ? '📝 ' : ''}${esc(h.texto)}<small>${fmtDataHora(h.em)}${h.por ? ' · ' + esc(h.por) : ''}</small></li>`).join('')}</ul>`;
@@ -331,14 +351,21 @@ function abrirDetalhe(id) {
   $$('[data-doc]').forEach((cb) => cb.addEventListener('change', () => {
     m.documentos = m.documentos || {};
     m.documentos[cb.dataset.doc] = cb.checked;
-    registrar(m, `${DOCUMENTOS.find((d) => d.id === cb.dataset.doc).nome}: ${cb.checked ? 'recebido' : 'desmarcado'}`);
+    registrar(m, `${docsDe(m).find((d) => d.id === cb.dataset.doc).nome}: ${cb.checked ? 'recebido' : 'desmarcado'}`);
     salvar(m);
+  }));
+  $$('[data-arquivo]').forEach((b) => b.addEventListener('click', async () => {
+    const janela = window.open('', '_blank'); // abre já no clique, para o navegador não bloquear
+    try {
+      const url = await store.urlArquivo(m.arquivos[Number(b.dataset.arquivo)].path);
+      if (janela) janela.location = url; else location.href = url;
+    } catch (e) { janela?.close(); alert('Não foi possível abrir o arquivo: ' + (e?.message || e)); }
   }));
   $('[data-a="fechar"]').addEventListener('click', fecharDetalhe);
   $('[data-a="editar"]').addEventListener('click', () => abrirForm(m));
   $('[data-a="excluir"]').addEventListener('click', () => {
-    if (!confirm(`Excluir o cadastro de ${m.nome}? Esta ação não pode ser desfeita.`)) return;
-    fecharDetalhe(); remover(m.id);
+    if (!confirm(`Excluir o cadastro de ${m.nome}${(m.arquivos || []).length ? ' e os documentos enviados' : ''}? Esta ação não pode ser desfeita.`)) return;
+    fecharDetalhe(); remover(m.id, (m.arquivos || []).map((a) => a.path));
   });
   $('[data-a="nota"]').addEventListener('click', () => {
     const t = $('#d-nota').value.trim();
@@ -359,15 +386,17 @@ function abrirForm(m = null) {
   f.reset();
   $('#form-erro').textContent = '';
   editandoId = m?.id || null;
-  $('#form-titulo').textContent = m ? `Editar — ${m.nome}` : 'Novo motorista';
+  $('#form-titulo').textContent = m ? `Editar — ${m.nome}` : 'Novo cadastro';
   $('#sel-status').innerHTML = ETAPAS.map((e) => `<option value="${e.id}">${e.nome}</option>`).join('');
   $('#sel-origem').innerHTML = '<option value=""></option>' + ORIGENS.map((o) => `<option>${o}</option>`).join('');
+  f.tipo.value = 'motorista';
   if (m) {
     for (const el of f.elements) {
       if (!el.name) continue;
       if (el.type === 'checkbox') el.checked = !!m[el.name];
       else el.value = m[el.name] ?? '';
     }
+    f.tipo.value = tipoDe(m);
     f.cpf.value = fmtCPF(m.cpf); f.telefone.value = fmtTel(m.telefone);
   }
   $('#dlg-form').showModal();
@@ -387,7 +416,7 @@ function lerForm() {
 function validar(d) {
   if (!d.nome) return 'Informe o nome.';
   if (!cpfValido(d.cpf)) return 'CPF inválido.';
-  if (motoristas.some((m) => m.cpf === d.cpf && m.id !== editandoId)) return 'Já existe um motorista cadastrado com este CPF.';
+  if (motoristas.some((m) => m.cpf === d.cpf && tipoDe(m) === d.tipo && m.id !== editandoId)) return `Já existe um cadastro de ${TIPOS[d.tipo].toLowerCase()} com este CPF.`;
   if (d.telefone.length < 10) return 'Telefone inválido (inclua o DDD).';
   if (!d.cidade) return 'Informe a cidade.';
   if (!placaValida(d.placa)) return 'Placa inválida (use o formato ABC1D23 ou ABC1234).';
@@ -434,7 +463,7 @@ function paraCSV(lista) {
     if (/^[=+\-@]/.test(s)) s = "'" + s; // evita injeção de fórmulas no Excel
     return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const linhas = lista.map((m) => CAMPOS_CSV.map((c) => cel(c === 'status' ? etapa(m.status).nome : m[c])).join(';'));
+  const linhas = lista.map((m) => CAMPOS_CSV.map((c) => cel(c === 'status' ? etapa(m.status).nome : c === 'tipo' ? TIPOS[tipoDe(m)] : m[c])).join(';'));
   return '﻿' + [CAMPOS_CSV.join(';'), ...linhas].join('\n');
 }
 function lerCSV(texto) {
@@ -472,9 +501,10 @@ $('#input-import').addEventListener('change', async (ev) => {
     const cpf = soDigitos(r.cpf);
     if (!r.nome || !cpfValido(cpf)) { ignorados++; continue; }
     const st = ETAPAS.find((e) => e.id === r.status || e.nome.toLowerCase() === (r.status || '').toLowerCase())?.id || 'novo';
-    const dados = { ...r, cpf, telefone: soDigitos(r.telefone), cnhEar: /^(true|sim|1|x)$/i.test(r.cnhEar || ''), status: st };
+    const tipo = /dono|propriet/i.test(r.tipo || '') ? 'proprietario' : 'motorista';
+    const dados = { ...r, tipo, cpf, telefone: soDigitos(r.telefone), cnhEar: /^(true|sim|1|x)$/i.test(r.cnhEar || ''), status: st };
     delete dados.id;
-    const existente = motoristas.find((m) => m.cpf === cpf);
+    const existente = motoristas.find((m) => m.cpf === cpf && tipoDe(m) === tipo);
     if (existente) {
       delete dados.status; delete dados.criadoEm;
       Object.assign(existente, Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== '' && v != null)));
@@ -508,7 +538,7 @@ function mesclar(regs, substituir) {
   const gravados = [];
   for (const r of regs) {
     if (!r?.cpf || !r.nome) continue;
-    const existente = motoristas.find((m) => m.cpf === r.cpf);
+    const existente = motoristas.find((m) => m.cpf === r.cpf && tipoDe(m) === tipoDe(r));
     if (existente && !substituir) continue;
     if (existente) { const id = existente.id; Object.keys(existente).forEach((k) => delete existente[k]); Object.assign(existente, r, { id }); gravados.push(existente); }
     else { const novo = { ...r, id: /^[0-9a-f-]{36}$/i.test(r.id || '') ? r.id : uid() }; motoristas.push(novo); gravados.push(novo); }
@@ -523,7 +553,7 @@ $$('.nav-btn').forEach((b) => b.addEventListener('click', () => {
 }));
 $('#btn-novo').addEventListener('click', () => abrirForm());
 $('#busca').addEventListener('input', render);
-['#f-status', '#f-cidade', '#f-origem', '#f-resp', '#f-parados'].forEach((s) => $(s).addEventListener('change', render));
+['#f-tipo', '#f-status', '#f-cidade', '#f-origem', '#f-resp', '#f-parados'].forEach((s) => $(s).addEventListener('change', render));
 $('#drawer').addEventListener('click', (ev) => { if (ev.target.id === 'drawer') fecharDetalhe(); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && drawerId && !$('#dlg-form').open) fecharDetalhe(); });
 

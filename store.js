@@ -16,12 +16,13 @@ const LocalStore = {
   async salvar(_lista, todos) { localStorage.setItem(LOCAL_KEY, JSON.stringify(todos)); },
   async remover(_id, todos) { localStorage.setItem(LOCAL_KEY, JSON.stringify(todos)); },
   aoMudar() {},
+  async urlArquivo() { throw new Error('Os arquivos enviados pelo site só podem ser abertos no modo compartilhado (Supabase).'); },
   async sair() {},
 };
 
 function criarSupabaseStore(cfg) {
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-  const linha = (m, usuario) => ({ id: m.id, cpf: m.cpf, dados: m, atualizado_em: m.atualizadoEm, atualizado_por: usuario });
+  const linha = (m, usuario) => ({ id: m.id, tipo: m.tipo === 'proprietario' ? 'proprietario' : 'motorista', cpf: m.cpf, dados: m, atualizado_em: m.atualizadoEm, atualizado_por: usuario });
 
   const store = {
     modo: 'supabase',
@@ -61,9 +62,20 @@ function criarSupabaseStore(cfg) {
       }
     },
 
-    async remover(id) {
+    async remover(id, _todos, arquivos = []) {
       const { error } = await sb.from('motoristas').delete().eq('id', id);
       if (error) throw error;
+      if (arquivos.length) {
+        const { error: e2 } = await sb.storage.from('documentos').remove(arquivos);
+        if (e2) throw new Error('Cadastro excluído, mas os arquivos não foram apagados: ' + e2.message);
+      }
+    },
+
+    /** Link temporário (5 minutos) para a equipe abrir um documento da pasta privada. */
+    async urlArquivo(path) {
+      const { data, error } = await sb.storage.from('documentos').createSignedUrl(path, 300);
+      if (error) throw error;
+      return data.signedUrl;
     },
 
     aoMudar(cb) {

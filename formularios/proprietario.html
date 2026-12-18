@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Cadastro de dono de carro · Próspera</title>
+  <link rel="stylesheet" href="form.css" />
+</head>
+<body data-tipo="proprietario">
+  <div class="wrap">
+    <header>
+      <div class="marca">Próspera</div>
+      <h1>Cadastro de dono de carro</h1>
+      <p>Tem um carro e quer colocá-lo para rodar com a Próspera? Preencha os dados e envie os documentos.</p>
+    </header>
+    <p class="aviso" id="aviso-config" hidden></p>
+
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>Seus dados</legend>
+        <label class="full"><span>Nome completo <b class="obrig">*</b></span><input name="nome" required autocomplete="name" maxlength="150" /></label>
+        <label><span>CPF <b class="obrig">*</b></span><input name="cpf" required inputmode="numeric" placeholder="000.000.000-00" /></label>
+        <label><span>Data de nascimento</span><input name="nascimento" type="date" autocomplete="bday" /></label>
+        <label><span>Celular / WhatsApp <b class="obrig">*</b></span><input name="telefone" required inputmode="tel" autocomplete="tel-national" placeholder="(00) 00000-0000" /></label>
+        <label><span>E-mail</span><input name="email" type="email" autocomplete="email" maxlength="150" /></label>
+        <label><span>Cidade <b class="obrig">*</b></span><input name="cidade" required autocomplete="address-level2" maxlength="80" /></label>
+        <label><span>Estado (UF) <b class="obrig">*</b></span><input name="uf" required maxlength="2" autocomplete="address-level1" placeholder="SP" /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Seu carro</legend>
+        <label><span>Modelo <b class="obrig">*</b></span><input name="veiculoModelo" required maxlength="60" placeholder="Ex.: HB20 1.0" /></label>
+        <label><span>Ano <b class="obrig">*</b></span><input name="veiculoAno" required inputmode="numeric" maxlength="4" /></label>
+        <label><span>Placa <b class="obrig">*</b></span><input name="placa" required maxlength="8" placeholder="ABC1D23" /></label>
+        <label><span>Renavam</span><input name="renavam" inputmode="numeric" maxlength="11" /></label>
+        <label class="full"><span>Conte sobre o carro</span><span class="dica">Cor, quilometragem, se tem seguro, GNV etc.</span><textarea name="observacoes" rows="3" maxlength="500"></textarea></label>
+      </fieldset>
+      <fieldset>
+        <legend>Documentos</legend>
+        <p class="miudo full" style="margin:0">Envie foto nítida ou PDF (até 10 MB cada). Os arquivos vão para uma área privada: só a equipe da Próspera tem acesso.</p>
+        <div class="arquivo full"><label><span>Documento com foto <b class="obrig">*</b></span><span class="dica">CNH ou RG (frente e verso), foto ou PDF.</span>
+          <input type="file" name="cnh" accept="image/*,application/pdf" required /></label><span class="status"></span></div>
+        <div class="arquivo full"><label><span>Comprovante de residência <b class="obrig">*</b></span><span class="dica">Conta de luz, água, internet etc., dos últimos 3 meses.</span>
+          <input type="file" name="residencia" accept="image/*,application/pdf" required /></label><span class="status"></span></div>
+        <div class="arquivo full"><label><span>CRLV do veículo <b class="obrig">*</b></span><span class="dica">Documento do carro (CRLV digital em PDF ou foto).</span>
+          <input type="file" name="crlv" accept="image/*,application/pdf" required /></label><span class="status"></span></div>
+      </fieldset>
+
+      <div class="aceite">
+        <label class="check"><input type="checkbox" name="aceite" required />
+          <span>Li e concordo com a <a data-politica href="#" target="_blank" rel="noopener">Política de Privacidade</a> da Próspera
+          e autorizo o uso dos meus dados e documentos para análise do meu cadastro. <b class="obrig">*</b></span></label>
+      </div>
+      <div class="hp" aria-hidden="true"><label>Empresa<input name="empresa_site" tabindex="-1" autocomplete="off" /></label></div>
+
+      <p class="erro" id="erro" role="alert"></p>
+      <div class="progresso" id="progresso" hidden><i></i></div>
+      <button type="submit" id="enviar">Enviar cadastro</button>
+    </form>
+
+    <div class="sucesso" id="sucesso" hidden>
+      <h2>Cadastro enviado! ✅</h2>
+      <p>Recebemos seus dados e documentos. A equipe da Próspera vai analisar e entrar em contato pelo WhatsApp informado.</p>
+      <a id="sucesso-wa" hidden target="_blank" rel="noopener">Falar com a Próspera no WhatsApp</a>
+    </div>
+  </div>
+  <script src="config.js"></script>
+  <script src="form.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+:root{--brand:#0f766e;--ink:#1d2430;--muted:#6b7380;--line:#d9dee5;--bg:#f5f6f8;--danger:#b91c1c;--ok:#15803d;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
+.wrap{max-width:680px;margin:0 auto;padding:24px 16px 48px}
+header h1{margin:0 0 6px;font-size:26px}header p{margin:0 0 20px;color:var(--muted)}
+.marca{color:var(--brand);font-weight:700;letter-spacing:.3px;margin-bottom:8px}
+form{display:flex;flex-direction:column;gap:18px}
+fieldset{border:1px solid var(--line);background:#fff;border-radius:12px;padding:16px;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+legend{font-weight:700;padding:0 6px}
+label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}
+label .dica{font-weight:400;color:var(--muted);font-size:13px}
+input,select,textarea{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand);outline-offset:1px}
+.full{grid-column:1/-1}
+.check{flex-direction:row;align-items:flex-start;gap:10px;font-weight:400}
+.check input{width:20px;height:20px;margin:2px 0 0;flex-shrink:0}
+.arquivo{border:1px dashed var(--line);border-radius:10px;padding:12px;background:#fafbfc}
+.arquivo input{border:0;padding:6px 0;background:transparent}
+.arquivo .status{font-size:13px;color:var(--muted);font-weight:400}
+.obrig{color:var(--danger)}
+.aceite{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.aceite a{color:var(--brand)}
+.erro{color:var(--danger);font-weight:600;min-height:1.2em;margin:0}
+.campo-erro{border-color:var(--danger)!important}
+button{font:inherit;font-weight:700;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:14px 18px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.progresso{height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden}.progresso i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+.aviso{background:#fef3c7;border:1px solid #fcd34d;border-radius:12px;padding:14px}
+.sucesso{background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
+.sucesso h2{color:var(--ok);margin-top:0}
+.sucesso a{display:inline-block;margin-top:10px;color:var(--brand);font-weight:700}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.miudo{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media (max-width:560px){fieldset{grid-template-columns:1fr}}
